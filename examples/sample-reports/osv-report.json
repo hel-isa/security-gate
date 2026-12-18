@@ -1,0 +1,4 @@
+{"results":[{"source":{"path":"requirements.txt"},"packages":[
+{"package":{"name":"requests"},"vulnerabilities":[{"id":"GHSA-9wx4-h78v-vm56","summary":"Requests Session verify=False persists for the connection"}]},
+{"package":{"name":"jinja2"},"vulnerabilities":[{"id":"GHSA-q2x7-8rv6-6q7h","summary":"Jinja2 sandbox breakout through indirect format call"}]}
+]}]}

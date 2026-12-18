@@ -8,34 +8,64 @@ async function loadDashboard() {
   const summaryCards = document.getElementById('summary-cards');
   const summary = data.summary;
 
-  const cards = [
+  const counts = [
     ['Total Findings', summary.total_findings],
     ['Secrets Findings', summary.secrets_findings_count],
     ['Vulnerable Dependencies', summary.vulnerable_dependencies_count],
     ['SBOM Generated', summary.sbom_generated ? 'Yes' : 'No'],
-    ['By Tool', JSON.stringify(summary.findings_by_tool)],
-    ['By Severity', JSON.stringify(summary.findings_by_severity)],
+  ];
+  const breakdowns = [
+    ['By Tool', summary.findings_by_tool || {}],
+    ['By Severity', summary.findings_by_severity || {}],
   ];
 
-  cards.forEach(([title, value]) => {
+  // Scanner output can contain attacker-controlled text (file names, messages),
+  // so everything is written with textContent, never innerHTML.
+  const addCard = (title) => {
     const card = document.createElement('article');
     card.className = 'card';
-    card.innerHTML = `<h3>${title}</h3><p>${value}</p>`;
+    const heading = document.createElement('h3');
+    heading.textContent = title;
+    card.appendChild(heading);
     summaryCards.appendChild(card);
+    return card;
+  };
+
+  counts.forEach(([title, value]) => {
+    const p = document.createElement('p');
+    p.textContent = String(value);
+    addCard(title).appendChild(p);
+  });
+
+  breakdowns.forEach(([title, values]) => {
+    const list = document.createElement('ul');
+    list.className = 'breakdown';
+    const entries = Object.entries(values).sort((a, b) => b[1] - a[1]);
+    if (entries.length === 0) {
+      const li = document.createElement('li');
+      li.textContent = 'None';
+      list.appendChild(li);
+    }
+    for (const [label, count] of entries) {
+      const li = document.createElement('li');
+      const name = document.createElement('span');
+      name.textContent = label;
+      const value = document.createElement('strong');
+      value.textContent = String(count);
+      li.append(name, value);
+      list.appendChild(li);
+    }
+    addCard(title).appendChild(list);
   });
 
   const tbody = document.getElementById('findings-body');
   for (const item of data.findings) {
     const row = document.createElement('tr');
-    row.innerHTML = `
-      <td>${item.tool}</td>
-      <td>${item.category}</td>
-      <td>${item.severity}</td>
-      <td>${item.title}</td>
-      <td>${item.file}</td>
-      <td>${item.line}</td>
-      <td>${item.rule_id}</td>
-    `;
+    for (const value of [item.tool, item.category, item.severity, item.title, item.file, item.line, item.rule_id]) {
+      const cell = document.createElement('td');
+      cell.textContent = value === undefined || value === null ? '' : String(value);
+      row.appendChild(cell);
+    }
     tbody.appendChild(row);
   }
 }

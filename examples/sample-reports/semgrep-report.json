@@ -1,0 +1,6 @@
+{"results":[
+{"check_id":"python.flask.security.injection.tainted-sql-string","path":"app/orders.py","start":{"line":48},"extra":{"severity":"ERROR","message":"User input flows into a raw SQL string"}},
+{"check_id":"python.lang.security.audit.insecure-hash-algorithm-md5","path":"app/auth/tokens.py","start":{"line":21},"extra":{"severity":"WARNING","message":"MD5 used for token hashing"}},
+{"check_id":"python.flask.security.audit.debug-enabled","path":"app/main.py","start":{"line":7},"extra":{"severity":"WARNING","message":"Flask debug mode enabled"}},
+{"check_id":"python.lang.security.audit.subprocess-shell-true","path":"scripts/export.py","start":{"line":33},"extra":{"severity":"INFO","message":"subprocess call with shell=True"}}
+]}
