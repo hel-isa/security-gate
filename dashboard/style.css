@@ -58,3 +58,15 @@ td {
 th {
   background: #eef3f7;
 }
+
+.breakdown {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.breakdown li {
+  display: flex;
+  justify-content: space-between;
+  padding: 2px 0;
+}
