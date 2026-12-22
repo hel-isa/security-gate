@@ -119,6 +119,10 @@ The dashboard workflow downloads artifacts, normalizes results into `dashboard-d
 
 Open `index.html` locally from the dashboard artifact folder to view the report.
 
+![Security Gate dashboard rendered from sample scanner output](docs/images/dashboard.png)
+
+*Rendered from the synthetic reports in [`examples/sample-reports`](examples/sample-reports).*
+
 ## Advanced Usage
 
 Advanced teams can call individual reusable workflows directly when they need custom composition. Most repositories should use `reusable-security-gate.yml`.

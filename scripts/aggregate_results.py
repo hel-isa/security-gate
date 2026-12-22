@@ -53,12 +53,16 @@ def normalize_gitleaks(repo: str, path: Path, scan_date: str) -> list[dict[str, 
     return findings
 
 
+# Semgrep reports ERROR/WARNING/INFO; map them onto the same scale as the other tools.
+SEMGREP_SEVERITY = {"ERROR": "high", "WARNING": "medium", "INFO": "low"}
+
+
 def normalize_semgrep(repo: str, path: Path, scan_date: str) -> list[dict[str, Any]]:
     data = read_json(path, {"results": []})
     findings = []
     for item in data.get("results", []) if isinstance(data, dict) else []:
         extra = item.get("extra", {})
-        severity = str(extra.get("severity", "medium")).lower()
+        severity = SEMGREP_SEVERITY.get(str(extra.get("severity", "")).upper(), "medium")
         start = item.get("start", {})
         findings.append(
             {
