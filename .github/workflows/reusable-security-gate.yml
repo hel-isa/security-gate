@@ -58,9 +58,11 @@ jobs:
     steps:
       - name: Resolve mode
         id: mode
+        env:
+          GATE_MODE: ${{ inputs.mode }}
         run: |
           set -euo pipefail
-          case "${{ inputs.mode }}" in
+          case "$GATE_MODE" in
             audit|non-strict)
               echo "fail_on_findings=false" >> "$GITHUB_OUTPUT"
               ;;
@@ -68,7 +70,7 @@ jobs:
               echo "fail_on_findings=true" >> "$GITHUB_OUTPUT"
               ;;
             *)
-              echo "Unsupported security gate mode: ${{ inputs.mode }}"
+              echo "Unsupported security gate mode: $GATE_MODE"
               echo "Use audit, non-strict, or strict."
               exit 1
               ;;
@@ -80,7 +82,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Install Gitleaks
         run: |
@@ -92,10 +94,10 @@ jobs:
           gitleaks version
 
       - name: Ensure Gitleaks config exists
+        env:
+          CONFIG_PATH: ${{ inputs.gitleaks_config_path }}
         run: |
           set -euo pipefail
-          CONFIG_PATH="${{ inputs.gitleaks_config_path }}"
-
           if [ ! -f "$CONFIG_PATH" ]; then
             echo "Config file not found at $CONFIG_PATH. Creating a default Gitleaks config."
             mkdir -p "$(dirname "$CONFIG_PATH")"
@@ -121,6 +123,9 @@ jobs:
 
       - name: Run Gitleaks
         id: gitleaks
+        env:
+          CONFIG_PATH: ${{ inputs.gitleaks_config_path }}
+          FAIL_ON_FINDINGS: ${{ needs.validate.outputs.fail_on_findings }}
         run: |
           set -euo pipefail
           mkdir -p reports
@@ -130,7 +135,7 @@ jobs:
             --source . \
             --report-format json \
             --report-path reports/gitleaks-report.json \
-            --config "${{ inputs.gitleaks_config_path }}"
+            --config "$CONFIG_PATH"
           EXIT_CODE=$?
           set -e
 
@@ -141,7 +146,7 @@ jobs:
           FINDINGS_COUNT=$(jq 'if type=="array" then length else 0 end' reports/gitleaks-report.json 2>/dev/null || echo 0)
           echo "findings_count=${FINDINGS_COUNT}" >> "$GITHUB_OUTPUT"
 
-          if [ "${{ needs.validate.outputs.fail_on_findings }}" = "true" ] && [ "$FINDINGS_COUNT" -gt 0 ]; then
+          if [ "$FAIL_ON_FINDINGS" = "true" ] && [ "$FINDINGS_COUNT" -gt 0 ]; then
             echo "Gitleaks found ${FINDINGS_COUNT} potential secrets."
             exit 1
           fi
@@ -153,7 +158,7 @@ jobs:
 
       - name: Upload Gitleaks report
         if: always()
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: gitleaks-report
           path: reports/gitleaks-report.json
@@ -165,10 +170,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Set up Python
-        uses: actions/setup-python@v7
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.x'
 
@@ -176,11 +181,15 @@ jobs:
         run: pip install --disable-pip-version-check semgrep
 
       - name: Run Semgrep
+        env:
+          SEMGREP_CONFIG: ${{ inputs.semgrep_config }}
         run: |
           mkdir -p reports
-          semgrep scan --config "${{ inputs.semgrep_config }}" --json --output reports/semgrep-report.json . || true
+          semgrep scan --config "$SEMGREP_CONFIG" --json --output reports/semgrep-report.json . || true
 
       - name: Evaluate Semgrep findings
+        env:
+          FAIL_ON_FINDINGS: ${{ needs.validate.outputs.fail_on_findings }}
         run: |
           if [ ! -f reports/semgrep-report.json ]; then
             echo '{"results": []}' > reports/semgrep-report.json
@@ -197,13 +206,13 @@ jobs:
           PY
           )
           echo "Semgrep findings: ${FINDINGS_COUNT}"
-          if [ "${{ needs.validate.outputs.fail_on_findings }}" = "true" ] && [ "$FINDINGS_COUNT" -gt 0 ]; then
+          if [ "$FAIL_ON_FINDINGS" = "true" ] && [ "$FINDINGS_COUNT" -gt 0 ]; then
             exit 1
           fi
 
       - name: Upload Semgrep report
         if: always()
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: semgrep-report
           path: reports/semgrep-report.json
@@ -215,10 +224,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Set up Go
-        uses: actions/setup-go@v7
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version: '1.25.7'
 
@@ -238,6 +247,8 @@ jobs:
           osv-scanner scan source --recursive ./ --format json --output-file reports/osv-report.json || true
 
       - name: Evaluate OSV findings
+        env:
+          FAIL_ON_FINDINGS: ${{ needs.validate.outputs.fail_on_findings }}
         run: |
           if [ ! -f reports/osv-report.json ]; then
             echo '{"results": []}' > reports/osv-report.json
@@ -258,13 +269,13 @@ jobs:
           PY
           )
           echo "OSV findings: ${FINDINGS_COUNT}"
-          if [ "${{ needs.validate.outputs.fail_on_findings }}" = "true" ] && [ "$FINDINGS_COUNT" -gt 0 ]; then
+          if [ "$FAIL_ON_FINDINGS" = "true" ] && [ "$FINDINGS_COUNT" -gt 0 ]; then
             exit 1
           fi
 
       - name: Upload OSV report
         if: always()
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: osv-report
           path: reports/osv-report.json
@@ -275,20 +286,27 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Install Syft
         run: |
-          curl -sSfL https://raw.githubusercontent.com/anchore/syft/main/install.sh | sh -s -- -b /usr/local/bin
+          set -euo pipefail
+          SYFT_VERSION="1.58.0"
+          SYFT_SHA256="8bf6b1b9f1cd0b9eaca595f8f4b45f5d2815850a5b0f78d31fac0023772d24e8"
+          curl -sSfL "https://github.com/anchore/syft/releases/download/v${SYFT_VERSION}/syft_${SYFT_VERSION}_linux_amd64.tar.gz" -o "$RUNNER_TEMP/syft.tar.gz"
+          echo "${SYFT_SHA256}  $RUNNER_TEMP/syft.tar.gz" | sha256sum --check
+          sudo tar -xzf "$RUNNER_TEMP/syft.tar.gz" -C /usr/local/bin syft
           syft version
 
       - name: Generate CycloneDX SBOM
+        env:
+          SBOM_SCAN_PATH: ${{ inputs.sbom_scan_path }}
         run: |
           mkdir -p reports
-          syft "${{ inputs.sbom_scan_path }}" -o cyclonedx-json=reports/sbom-cyclonedx.json
+          syft "$SBOM_SCAN_PATH" -o cyclonedx-json=reports/sbom-cyclonedx.json
 
       - name: Upload SBOM artifact
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: sbom-report
           path: reports/sbom-cyclonedx.json
@@ -305,27 +323,29 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout Security Gate assets
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: ${{ inputs.gate_repository }}
           ref: ${{ inputs.gate_ref }}
           path: security-gate
 
       - name: Download security artifacts
-        uses: actions/download-artifact@v8
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           path: reports/raw
           pattern: '*-report'
           merge-multiple: true
 
       - name: Aggregate findings
+        env:
+          REPO_NAME: ${{ inputs.repo_name || github.repository }}
         run: |
           set -euo pipefail
           mkdir -p reports/normalized
           python security-gate/scripts/aggregate_results.py \
             --input-dir reports/raw \
             --output-file reports/normalized/dashboard-data.json \
-            --repo-name "${{ inputs.repo_name || github.repository }}"
+            --repo-name "$REPO_NAME"
 
       - name: Build static dashboard package
         run: |
@@ -342,7 +362,7 @@ jobs:
           ls -R reports/dashboard
 
       - name: Upload dashboard artifact
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: security-dashboard
           path: reports/dashboard
@@ -350,7 +370,7 @@ jobs:
 
       - name: Upload Pages artifact
         if: inputs.deploy_pages
-        uses: actions/upload-pages-artifact@v5
+        uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         with:
           path: reports/dashboard
 
@@ -364,8 +384,8 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - name: Configure Pages
-        uses: actions/configure-pages@v6
+        uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
 
       - name: Deploy to GitHub Pages
         id: deployment
-        uses: actions/deploy-pages@v5
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

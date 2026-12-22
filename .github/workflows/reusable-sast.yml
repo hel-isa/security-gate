@@ -22,10 +22,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Set up Python
-        uses: actions/setup-python@v7
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.x'
 
@@ -33,11 +33,15 @@ jobs:
         run: pip install --disable-pip-version-check semgrep
 
       - name: Run Semgrep
+        env:
+          SEMGREP_CONFIG: ${{ inputs.config }}
         run: |
           mkdir -p reports
-          semgrep scan --config "${{ inputs.config }}" --json --output reports/semgrep-report.json . || true
+          semgrep scan --config "$SEMGREP_CONFIG" --json --output reports/semgrep-report.json . || true
 
       - name: Evaluate Semgrep findings
+        env:
+          FAIL_ON_FINDINGS: ${{ inputs.fail_on_findings }}
         run: |
           if [ ! -f reports/semgrep-report.json ]; then
             echo '{"results": []}' > reports/semgrep-report.json
@@ -54,13 +58,13 @@ jobs:
           PY
           )
           echo "Semgrep findings: ${FINDINGS_COUNT}"
-          if [ "${{ inputs.fail_on_findings }}" = "true" ] && [ "$FINDINGS_COUNT" -gt 0 ]; then
+          if [ "$FAIL_ON_FINDINGS" = "true" ] && [ "$FINDINGS_COUNT" -gt 0 ]; then
             exit 1
           fi
 
       - name: Upload Semgrep report
         if: always()
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: semgrep-report
           path: reports/semgrep-report.json
