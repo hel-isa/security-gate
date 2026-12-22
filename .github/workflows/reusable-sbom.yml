@@ -17,20 +17,27 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Install Syft
         run: |
-          curl -sSfL https://raw.githubusercontent.com/anchore/syft/main/install.sh | sh -s -- -b /usr/local/bin
+          set -euo pipefail
+          SYFT_VERSION="1.58.0"
+          SYFT_SHA256="8bf6b1b9f1cd0b9eaca595f8f4b45f5d2815850a5b0f78d31fac0023772d24e8"
+          curl -sSfL "https://github.com/anchore/syft/releases/download/v${SYFT_VERSION}/syft_${SYFT_VERSION}_linux_amd64.tar.gz" -o "$RUNNER_TEMP/syft.tar.gz"
+          echo "${SYFT_SHA256}  $RUNNER_TEMP/syft.tar.gz" | sha256sum --check
+          sudo tar -xzf "$RUNNER_TEMP/syft.tar.gz" -C /usr/local/bin syft
           syft version
 
       - name: Generate CycloneDX SBOM
+        env:
+          SBOM_SCAN_PATH: ${{ inputs.scan_path }}
         run: |
           mkdir -p reports
-          syft "${{ inputs.scan_path }}" -o cyclonedx-json=reports/sbom-cyclonedx.json
+          syft "$SBOM_SCAN_PATH" -o cyclonedx-json=reports/sbom-cyclonedx.json
 
       - name: Upload SBOM artifact
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: sbom-report
           path: reports/sbom-cyclonedx.json
